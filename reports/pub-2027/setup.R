@@ -39,7 +39,6 @@ ddt <- ddt[year != 2012]
 ## --------------------------------------------------
 DT26all <- fread(file = file.path(Rususdata, "Rusus_2026", "rtu20261209.csv"))
 setDT(DT26all)
-setnames(DT26all, names(DT26all), tolower(names(DT26all)))
 
 ## ==================================
 ## Data preparation
@@ -88,11 +87,9 @@ exclude_relevin <- function(dt) {
 ## DT26all <- exclude_relevin(DT26all)
 
 
-## Vekt is character - convert to numeric
 ## Create standardized weight variable like previous years
 ## ----------------------------------
-DT26all[, vekt2 := as.numeric(gsub(",", ".", vekt))]
-DT26all[, vekt := vekt2 / mean(vekt2, na.rm = TRUE)]
+DT26all[, nyvekt2 := vekt / mean(vekt, na.rm = TRUE)]
 
 
 # ## Free text - Other types
@@ -117,7 +114,7 @@ DT26 <- DT26all[alder <= 64]
 ## Merge data 2012-2025 and 2026
 ## ----------------------------------
 DT26[, year := 2026]
-ddt[, vekt := nyvekt2]
+ddt[, vekt := vekt2]
 
 commonCols <- intersect(names(ddt), names(DT26))
 
@@ -146,22 +143,9 @@ DD[, kjonnSTR := factor(kjonn, levels = c(1, 2), labels = c("Menn", "Kvinner"))]
 ## Exclude all missing and not answered Can1 or Ans1 used to create
 ## denominator for Illegal rusmidler for general calculation
 ## ----------------------------------
-
-create_population <- function(dt) {
-  data <- data.table::copy(dt)
-
-  data[, canpop := fifelse(can1 %in% 1:2, 1, 0)] #Cannabis
-  data[, narkpop := fifelse(ans1 %in% 1:2, 1, 0)] #Other illegal drugs
-  data[canpop == 1 | narkpop == 1, anypop := 1][
-    is.na(anypop), anypop := 0] # Any illegal drugs
-
-  return(data)
-}
-
-DD <- create_population(DD)
-
+DTT <- copy(DD)
 CanVars = c("can1", "can6", "can10")
-DTT <- torr::create_cann_pop(DD, vars = CanVars ) #Dette lager ltpPop_cannabis, lypPop_cannabis, lmpPop_cannabis
+DTT <- torr::create_cann_pop(DTT, vars = CanVars) #Dette lager ltpPop_cannabis, lypPop_cannabis, lmpPop_cannabis
 
 DTT <- torr::create_narko_pop(DTT, vars = c("ans2_a", "ans3_1"), val = "kokain") #ltpPop_kokain og lypPop_kokain
 DTT <- torr::create_narko_pop(DTT, vars = c("ans2_b", "ans3_2"), val = "mdma") #ltpPop_mdma og lypPop_mdma
@@ -186,27 +170,50 @@ DTT <- torr::create_narko_pop(DTT, vars = c("ans2_h", "ans3_8"), val = "annet")
 ## for (i in seq_along(vals)) {
 ##   DD <- torr::create_narko_pop(DD, vars = vars_list[[i]], val = vals[i])
 ## }
+
+## Cannabis
+## -----------------------------------------------------------------------------
+DTT <- is_case(DTT, "can1", "ltp_cannabis")
+DTT <- is_case(DTT, "can6", "lyp_cannabis")
+DTT <- is_case(DTT, "can10", "lmp_cannabis")
+
 ## Illegal drugs variables
 ## ----------------------------------
-DTT[can1 == 1, ltp_cannabis := 1] # Lifetime prevalence
-DTT[can6 == 1, lyp_cannabis := 1] # Last year prevalence
-DTT[can10 == 1, lmp_cannabis := 1] # Last month prevalence
+## LTP
+## -----------------------------------------------------------------------------
+DTT <- is_case(DTT, "ans1", "ltp_narko") #Norkotiske stoffer
+DTT <- is_case(DTT, "ans2_a", "ltp_cocaine") #Cocaine-type drugs
+DTT <- is_case(DTT, "ans2_b", "ltp_mdma") #Ecstasy
+DTT <- is_case(DTT, "ans2_c", "ltp_amphetamines") #Amphetamine-type stimulants
+DTT <- is_case(DTT, "ans2_e", "ltp_heroin") #Heroin
+DTT <- is_case(DTT, "ans2_f", "ltp_ghb") #Other sedatives and tranquillizers
+# DTT <- is_case(DTT, "ans2_x", "ltp_nps") #Any new psychoactive substances (NPS)
+DTT <- is_case(DTT, "ans2_g", "ltp_lsd") #LSD
+DTT <- is_case(DTT, "ans2_h", "ltp_other") #Andre rusmidler noen gang
 
-DTT[ans2_a == 1, ltp_cocaine := 1] #Cocaine-type drugs
-DTT[ans2_b == 1, ltp_mdma := 1] #"Ecstasy" type substances
-DTT[ans2_c == 1, ltp_amphetamines := 1] #Amphetamine-type stimulants
-DTT[ans2_e == 1, ltp_heroin := 1] #Heroin
-DTT[ans2_f == 1, ltp_ghb := 1] #Other sedatives and tranquillizers
-DTT[ans2_g == 1, ltp_lsd := 1] #LSD
-DTT[ans2_h == 1, ltp_other := 1] #Andre rusmidler noen gang
+## LYP
+## -----------------------------------------------------------------------------
+DTT <- is_case(DTT, "ans3_1", "lyp_cocaine")
+DTT <- is_case(DTT, "ans3_2", "lyp_mdma")
+DTT <- is_case(DTT, "ans3_3", "lyp_amphetamines")
+DTT <- is_case(DTT, "ans3_5", "lyp_heroin")
+DTT <- is_case(DTT, "ans3_6", "lyp_ghb")
+DTT <- is_case(DTT, "ans3_7", "lyp_lsd")
+DTT <- is_case(DTT, "ans3_8", "lyp_other")
+# DTT <- is_case(DTT, "ans3_x", "lyp_nps")
+# DTT <- is_case(DTT, "ans3_y", "lyp_sopp")
+# DTT <- is_case(DTT, "dop3_1", "lyp_steroid")
+# DTT <- is_case(DTT, "drukket1", "lyp_alcohol")
 
-DTT[ans3_1 == 1, lyp_cocaine := 1]
-DTT[ans3_2 == 1, lyp_mdma := 1]
-DTT[ans3_3 == 1, lyp_amphetamines := 1]
-DTT[ans3_5 == 1, lyp_heroin := 1]
-DTT[ans3_6 == 1, lyp_ghb := 1]
-DTT[ans3_7 == 1, lyp_lsd := 1]
-DTT[ans3_8 == 1, lyp_other := 1]
+## Any drugs last year exclude sopp
+anylypIR <-
+c("lyp_cannabis", "lyp_cocaine", "lyp_mdma", "lyp_amphetamines",
+"lyp_heroin", "lyp_ghb", "lyp_lsd", "lyp_other")
+
+DTT[, lyp_any := as.numeric(rowSums(.SD == 1, na.rm = TRUE) > 0), .SDcols = anylypIR]
+
+# dim(DTT)
+# DTT[, .N, keyby = year]
 
 
 
