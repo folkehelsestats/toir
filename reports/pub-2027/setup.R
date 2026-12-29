@@ -144,16 +144,33 @@ DD[, kjonnSTR := factor(kjonn, levels = c(1, 2), labels = c("Menn", "Kvinner"))]
 ## denominator for Illegal rusmidler for general calculation
 ## ----------------------------------
 DTT <- copy(DD)
-CanVars = c("can1", "can6", "can10")
-DTT <- torr::create_cann_pop(DTT, vars = CanVars) #Dette lager ltpPop_cannabis, lypPop_cannabis, lmpPop_cannabis
 
+## -----------------------------------------------------------------------------
+## Denominator
+## -----------------------------------------------------------------------------
+
+CanVars = c("can1", "can6", "can10")
+#Dette lager ltpPop_cannabis, lypPop_cannabis, lmpPop_cannabis
+DTT <- torr::create_cann_pop(DTT, vars = CanVars) 
+
+# Create LTP and LYP colums for respective stoff
+DTT <- torr::create_narko_pop(DTT, types = "ltp", vars = "ans1", val = "narko") #ltpPop_narko
 DTT <- torr::create_narko_pop(DTT, vars = c("ans2_a", "ans3_1"), val = "kokain") #ltpPop_kokain og lypPop_kokain
 DTT <- torr::create_narko_pop(DTT, vars = c("ans2_b", "ans3_2"), val = "mdma") #ltpPop_mdma og lypPop_mdma
 DTT <- torr::create_narko_pop(DTT, vars = c("ans2_c", "ans3_3"), val = "amfetaminer")
 DTT <- torr::create_narko_pop(DTT, vars = c("ans2_e", "ans3_5"), val = "heroin")
 DTT <- torr::create_narko_pop(DTT, vars = c("ans2_f", "ans3_6"), val = "ghb")
 DTT <- torr::create_narko_pop(DTT, vars = c("ans2_g", "ans3_7"), val = "lsd")
+# DTT <- torr::create_narko_pop(DTT, vars = c("ans2_x", "ans3_x"), val = "nps")
+# DTT <- torr::create_narko_pop(DTT, vars = c("ans2_y", "ans3_y"), val = "sopp")
 DTT <- torr::create_narko_pop(DTT, vars = c("ans2_h", "ans3_8"), val = "annet")
+
+# ltpPop_any
+# OBS!! Dette gjelder også som nevnen til lyp_any siden de som svarte lyp spørsmålene
+# er basert på om det har svart ans1
+DTT[ltpPop_cannabis == 1 | ltpPop_narko == 1, popltp_any := 1]
+DTT <- torr::create_narko_pop(DTT, types = "ltp", vars =  "popltp_any", val = "any") #ltpPop_any
+
 
 ## ## Alternative---
 ## vars_list <- list(
